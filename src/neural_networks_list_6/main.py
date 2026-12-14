@@ -389,7 +389,7 @@ def main() -> None:
     print("CZĘŚĆ 1: TRENING MODELU BAZOWEGO (SFT / NEXT-TOKEN PREDICTION)")
     print("=" * 60)
 
-    all_names, female_names, male_names = load_names_by_gender(countries=("PL",), top_n=15000)
+    all_names, female_names, male_names = load_names_by_gender(countries=("PL", "US", "GB"), top_n=15000)
     random.shuffle(all_names)
     random.shuffle(female_names)
     random.shuffle(male_names)
