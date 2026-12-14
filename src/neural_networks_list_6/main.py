@@ -9,9 +9,6 @@ import torch.nn.functional as F
 from names_dataset import NameDataset
 from torch.utils.data import DataLoader, Dataset
 
-# ==========================================
-# 1. STAŁE I SŁOWNIK ZNAKÓW
-# ==========================================
 PAD_TOKEN = "<PAD>"
 SOS_TOKEN = "<SOS>"
 EOS_TOKEN = "<EOS>"
@@ -27,9 +24,6 @@ VOCAB_SIZE = len(CHARS)
 MAX_LEN = 16
 
 
-# ==========================================
-# 2. PRZYGOTOWANIE DANYCH (Z PODZIAŁEM M / F)
-# ==========================================
 def normalize_name(name: str) -> str | None:
     """Zamienia znaki diakrytyczne na ASCII i filtruje imiona spoza a-z."""
     if not name:
@@ -137,9 +131,6 @@ def build_simulated_pairs(
     return pairs
 
 
-# ==========================================
-# 3. ARCHITEKTURA TRANSFORMERA (CZĘŚĆ 1)
-# ==========================================
 class CausalSelfAttention(nn.Module):
     causal_mask: torch.Tensor
 
@@ -227,9 +218,6 @@ class NameTransformer(nn.Module):
         return self.head(x)
 
 
-# ==========================================
-# 4. EWALUACJA, GENERACJA (TEMP + TOP-K) ORAZ DPO
-# ==========================================
 @torch.no_grad()
 def evaluate(
     model: nn.Module,
@@ -373,18 +361,12 @@ def train_dpo(
     return policy_model
 
 
-# ==========================================
-# 5. GŁÓWNA PĘTLA EKSPERYMENTÓW (CZ. 1 + CZ. 2)
-# ==========================================
 def main() -> None:
     torch.manual_seed(42)
     random.seed(42)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"Używane urządzenie: {device}\n")
 
-    # ------------------------------------------
-    # CZĘŚĆ 1: TRENING MODELU BAZOWEGO
-    # ------------------------------------------
     print("=" * 60)
     print("CZĘŚĆ 1: TRENING MODELU BAZOWEGO (SFT / NEXT-TOKEN PREDICTION)")
     print("=" * 60)
@@ -448,9 +430,6 @@ def main() -> None:
         samples = [generate_name(base_model, device, temperature=temp, top_k=tk) for _ in range(8)]
         print(f"Temp={temp}, top_k={tk}: {samples}")
 
-    # ------------------------------------------
-    # CZĘŚĆ 2A: SYMULACJA RLHF (DPO) DLA RÓŻNYCH PRAWDOPODOBIEŃSTW PREFERENCJI
-    # ------------------------------------------
     print("\n" + "=" * 60)
     print("CZĘŚĆ 2A: SYMULACJA DPO (PREFERENCJA: IMIONA ŻEŃSKIE NAD MĘSKIE)")
     print("=" * 60)
@@ -488,25 +467,17 @@ def main() -> None:
         samples = [generate_name(aligned_model, device, temperature=0.8, top_k=8) for _ in range(10)]
         print(f"  Przykładowe generacje (p={prob:.0%}): {samples}")
 
-    # ------------------------------------------
-    # CZĘŚĆ 2B: DOUCZANIE NA WŁASNYCH PARACH Z PRAWDZIWYCH GENERACJI
-    # ------------------------------------------
     print("\n" + "=" * 60)
     print("CZĘŚĆ 2B: DOUCZANIE NA WŁASNYCH PARACH Z PROBABILISTYCZNYCH GENERACJI")
     print("=" * 60)
 
-    # 1. Generujemy kilkadziesiąt kandydatów z modelu bazowego
     candidates = [generate_name(base_model, device, temperature=0.9, top_k=10) for _ in range(30)]
     print(f"Wygenerowani kandydaci z modelu bazowego:\n{candidates}\n")
 
-    # 2. Budujemy kilkanaście par (preferowane, odrzucone) na podstawie wygenerowanych kandydatów.
-    # Heurystyka symulująca ludzką ocenę: wolimy imiona o naturalnej długości (5-8 znaków)
-    # zakończone na samogłoskę (np. 'a', 'i', 'e'), odrzucając zbyt krótkie/urywane lub dziwne zbitki.
     valid_cands = [c.lower() for c in set(candidates) if normalize_name(c) is not None]
     good_cands = [c for c in valid_cands if 5 <= len(c) <= 8 and c[-1] in "aei"]
     bad_cands = [c for c in valid_cands if c not in good_cands]
 
-    # Jeśli losowanie dało mało przykładów w którejś grupie, uzupełniamy z puli wygenerowanych
     if len(good_cands) < 4 or len(bad_cands) < 4:
         sorted_by_len = sorted(valid_cands, key=lambda s: abs(len(s) - 6))
         mid = len(sorted_by_len) // 2
